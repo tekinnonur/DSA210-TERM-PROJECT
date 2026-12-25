@@ -20,7 +20,7 @@ run a finance-style **event study** on the 2023 Turkish election.
 
 ## Plan
 
-1. Build a sourced calendar of key election events
+1. Build a sourced calendar of key election events: `data/events.csv` lists 9 events from the Feb 2023 earthquake to the 28 May runoff, each with its date, the accounts involved and a news source
 2. Turn follower counts into daily "returns" and estimate each account's normal growth
 3. Test whether events cause abnormal follower movements
 4. Present the results
