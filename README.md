@@ -126,7 +126,28 @@ Median daily follower growth of a typical member account (%/day):
 During the campaign, growth differs strongly between parties (Kruskal-Wallis H = 129.1, p = 4·10⁻²⁴). The new and small parties
 (Memleket, Zafer) grew fastest. AKP members, the most established group, did not accelerate at all.
 
-## 9. Limitations
+## 9. Robustness
+
+### 9.1 Controlling for platform-wide moves (market model)
+
+Finance measures a stock's abnormal return *relative to the market*: if everything falls 2%, a stock that falls 2% did
+nothing special. Twitter-wide events (spam purges, outages, access restrictions) move every account at once, so the
+daily **market return** is defined as the median growth of all tracked accounts that day, and each account's return is
+measured against it before repeating the baseline and z-score steps.
+
+![market](figures/06_market_index.png)
+
+| model | event windows | other days | ratio | permutation p |
+|---|---|---|---|---|
+| raw (main analysis) | 4.91% | 1.91% | 2.56 | 0.0003 |
+| market-adjusted | 4.58% | 1.91% | 2.39 | 0.0001 |
+
+The results barely change, and every actor-level CAR in section 5 keeps its sign and size (for example, Kılıçdaroğlu on
+election night goes from +4.87% to +4.90%). The findings are **not** an artefact of Twitter-wide moves.
+The market index also tells its own story: the whole political market grows fastest around the earthquake and the
+March opposition crisis, and it stalls close to zero growth after the first round.
+
+## 10. Limitations
 
 - The runoff falls inside a data gap (26–31 May).
 - The counts are *net* numbers: they show gains minus losses, not who followed whom. The Oğan → Özdağ "transfer" is based on timing only. The follower-network files in the dataset could test it at the account level, which is possible future work.
@@ -134,7 +155,7 @@ During the campaign, growth differs strongly between parties (Kruskal-Wallis H =
 - Some large spikes (10–13 Feb, 10 Apr) are outside the event calendar. Not every big move has a political label.
 - The events were chosen by me. Debates, scandals and similar news are not in the calendar, so some of them may sit inside the "normal" days.
 
-## 10. Repository
+## 11. Repository
 
 ```
 data/                 final CSVs + sourced event calendar

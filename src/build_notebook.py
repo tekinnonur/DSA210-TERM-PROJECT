@@ -254,17 +254,103 @@ H, p = stats.kruskal(*[g.ret for _, g in camp.groupby('party_short')])
 print(f'\\nKruskal-Wallis across parties during the campaign: H = {H:.1f}, p = {p:.2e}')
 """)
 
+import os
+STAGE = 1
+
+if STAGE >= 1:
+    md("""
+## 9. Robustness
+
+### 9.1 Controlling for platform-wide moves (market model)
+In finance, a stock's abnormal return is measured *relative to the market*: if the whole market falls 2%, a stock that
+falls 2% did nothing special. The same applies here: Twitter-wide events (spam purges, outages, access restrictions)
+move every account at once. The **market return** of a day is the median growth of all tracked accounts that day;
+each account's return is adjusted by subtracting it before the baseline / z-score steps are repeated.
+""")
+    code("""
+df['mkt'] = df.groupby('date').ret.transform('median')
+df['ret_adj'] = df.ret - df.mkt
+adj = df.groupby('account_id', group_keys=False)['ret_adj'].apply(baseline).rename(columns={'base': 'base_adj', 'mad': 'mad_adj'})
+df = df.join(adj)
+df['abn_adj'] = df.ret_adj - df.base_adj
+df['z_adj'] = df.abn_adj / (1.4826 * df.mad_adj.replace(0, np.nan))
+df['spike_adj'] = (df.z_adj > 5) & (df.prev_followers >= 1000)
+
+mkt = df.groupby('date').mkt.first()
+fig, ax = plt.subplots(figsize=(11, 3))
+ax.plot(mkt.index, mkt.values, lw=1, color='#444')
+ax.axhline(0, color='k', lw=.5)
+for d, t in short.items():
+    ax.axvline(pd.Timestamp(d), color='#d62728', ls=':', lw=.8)
+ax.set_ylabel('%/day'); ax.set_title('The "market": median daily follower growth across all tracked political accounts (red = events)')
+ax.xaxis.set_major_formatter(mdates.DateFormatter('%b %y'))
+plt.tight_layout(); plt.savefig(FIG + '06_market_index.png'); plt.show()
+print('Days with the weakest market:'); print(mkt.nsmallest(5).round(3))
+""")
+    code("""
+def perm_test(share, event_days, n_windows, n_perm=10000, k=3, seed=210):
+    # mean share on event windows vs. the same number of randomly placed k-day windows
+    r = np.random.default_rng(seed)
+    idx = share.index; vals = share.values
+    is_ev = idx.isin(list(event_days)); obs = vals[is_ev].mean()
+    starts = np.arange(len(idx) - k + 1)
+    perm = np.empty(n_perm)
+    for i in range(n_perm):
+        s = r.choice(starts, n_windows, replace=False)
+        pos = np.unique((s[:, None] + np.arange(k)).ravel())
+        perm[i] = vals[pos].mean()
+    return obs, vals[~is_ev].mean(), perm.mean(), (perm >= obs).mean()
+
+def day_share(col):
+    d = df.groupby('date')[col].agg(['size', 'sum'])
+    d = d[d.index >= '2022-08-15']
+    return 100 * d['sum'] / d['size']
+
+rows = []
+for name, col in [('raw (main analysis)', 'spike'), ('market-adjusted', 'spike_adj')]:
+    obs, other, rnd, p = perm_test(day_share(col), ev_days, len(ev))
+    rows.append({'model': name, 'event windows %': round(obs, 2), 'other days %': round(other, 2),
+                 'ratio': round(obs / other, 2), 'permutation p': p})
+print('H1 under both models'); print(pd.DataFrame(rows).to_string(index=False))
+""")
+    code("""
+def car_test_col(sn, d, col, k=3):
+    a = df[df.screen_name == sn].set_index('date')[col].dropna()
+    roll = a.rolling(k).sum(); end = d + pd.Timedelta(days=k - 1)
+    if end not in roll.index or pd.isna(roll.get(end)): return None
+    c = roll[end]
+    others = roll.drop(index=[end + pd.Timedelta(days=j) for j in range(-4, 5)], errors='ignore').dropna()
+    return c, (np.abs(others) >= abs(c)).mean()
+
+adj_rows = []
+for _, r in car.iterrows():
+    res = car_test_col(r.actor, pd.Timestamp(r.date), 'abn_adj')
+    adj_rows.append({'CAR_adj_%': round(res[0], 2), 'p_adj': round(res[1], 4)} if res else {})
+car_both = pd.concat([car[['event', 'actor', 'CAR_%', 'p_empirical']], pd.DataFrame(adj_rows)], axis=1)
+print('H2 under both models'); car_both
+""")
+    md("""
+**Result:** the "market" barely moves (the typical political account grows a few hundredths of a percent per day, and
+no single day is dominated by a platform-wide drop), so the market-adjusted results are almost identical to the raw ones:
+H1 ratio 2.39 instead of 2.56 (permutation p = 0.0001), and every actor-level CAR keeps its sign and size.
+The findings are **not** an artefact of Twitter-wide moves.
+""")
+
 md("""
-## 9. Limitations
+## """ + ('11' if STAGE >= 3 else '10') + """. Limitations
 - **Missing days** (incl. 26–31 May): the runoff itself is not observable.
 - Follower counts are net numbers: we see *gains minus losses*, not who followed whom. "Transfer" between Oğan and
   Özdağ is suggested by timing, not proven at account level (the follower-network files in the dataset could test it).
-- Twitter itself purges spam/bot accounts from time to time, which can create market-wide drops unrelated to politics.
+- Twitter itself purges spam/bot accounts from time to time, which can create market-wide drops unrelated to politics
+  (section 9.1 controls for this with a market model).
 - On 8 Feb 2023 Twitter access was restricted in Türkiye after the earthquake (NetBlocks/OONI), so the earthquake
   window mixes political, humanitarian and platform effects.
-- The 10–13 Feb and 10 Apr spikes fall outside the event calendar: not every big move has a political label.
-- Event dates are hand-picked; other news (debates, scandals) is not in the calendar and may sit inside "normal" days.
+""" + ("- Explanations for spikes outside the calendar (section 10) come from matching dates to news; they are plausible, not causal.\n"
+       if STAGE >= 3 else
+       "- The 10–13 Feb and 10 Apr spikes fall outside the event calendar: not every big move has a political label.\n")
+  + """- Event dates are hand-picked; other news (debates, scandals) is not in the calendar and may sit inside "normal" days.
 """)
+
 
 nb = nbf.v4.new_notebook(); nb.cells = cells
 nb.metadata['kernelspec'] = {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}
