@@ -70,8 +70,8 @@ Each actor's 3-day cumulative abnormal return (CAR) is compared with every other
 
 | Event | Actor | CAR (%) | empirical p |
 |---|---|---|---|
-| İYİ leaves the Table of Six (3 Mar) | Akşener | +0.55 | 0.031 ✅ |
-| Kılıçdaroğlu named candidate (6 Mar) | Kılıçdaroğlu | +0.69 | 0.050 ✅ |
+| İYİ leaves the Table of Six (3 Mar) | Akşener | +0.55 | 0.031 ✅* |
+| Kılıçdaroğlu named candidate (6 Mar) | Kılıçdaroğlu | +0.69 | 0.050 ✅* |
 | Election date decree (10 Mar) | Erdoğan | −0.03 | 0.59 |
 | İnce withdraws (11 May) | İnce | +0.35 | 0.13 |
 | Round 1 (14 May) | Erdoğan | +0.60 | 0.006 ✅ |
@@ -84,6 +84,9 @@ Moments of **uncertainty** (the opposition crisis, election night) move follower
 do not. Erdoğan's account, the largest one with 20M+ followers, barely reacts to anything except election night.
 Oğan's endorsement drop is large (−6.3%), but it is not significant at the 5% level, because he has only 32 comparison windows
 and all of them are from an already turbulent period.
+
+\* Borderline: these two do not survive the correction for multiple testing (section 9.3), so they are suggestive only.
+The election-night effects remain significant after the correction.
 
 ## 6. H3: The kingmaker and the unfollow wave
 
@@ -146,6 +149,26 @@ The results barely change, and every actor-level CAR in section 5 keeps its sign
 election night goes from +4.87% to +4.90%). The findings are **not** an artefact of Twitter-wide moves.
 The market index also tells its own story: the whole political market grows fastest around the earthquake and the
 March opposition crisis, and it stalls close to zero growth after the first round.
+
+### 9.2 Do the results depend on my settings?
+
+Two settings in the method are arbitrary: the spike threshold (z > 5) and the baseline window (30 days). H1 was re-run
+for all 9 combinations (2,000 permutations each). The table shows the ratio of spiking accounts on event windows vs other days:
+
+| baseline window | z > 3 | z > 5 | z > 7 |
+|---|---|---|---|
+| 15 days | 2.25 | 2.69 | 2.81 |
+| 30 days | 2.17 | **2.56** | 2.63 |
+| 60 days | 2.29 | 2.69 | 2.81 |
+
+Every combination gives a ratio between 2.2 and 2.8. In 7 of the 9, not one of the 2,000 random placements beat the real calendar (p < 0.0005), and the other two have p ≤ 0.0015. **H1 does not depend on my choice of settings.**
+
+### 9.3 Many tests at once: false discovery rate
+
+Section 5 runs one test per (event, actor) pair, and with many tests some small p-values appear by chance. After the
+Benjamini-Hochberg correction (5% false discovery rate), only the **election-night** effects survive: Erdoğan
+(adjusted p = 0.021), Kılıçdaroğlu and Oğan (both < 0.001). The 3 March and 6 March effects (adjusted p = 0.078 and 0.099)
+are borderline and should be read as suggestive.
 
 ## 10. Limitations
 
